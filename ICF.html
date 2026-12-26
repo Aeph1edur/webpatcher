@@ -1,311 +1,119 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-	<meta charset="utf-8">
-	<link rel="shortcut icon" href="favicon.png">
-	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>ICF Editor</title>
-	<script type="text/javascript" src="./js/crypto.js"></script>
-	<script type="text/javascript" src="./js/FileSaver.min.js"></script>
-	<style type="text/css">
-		html, body, #filedrop {
-			margin: 0px;
-			padding: 0px;
-		}
-		body {
-			font-size: 12px;
-		}
-		#filedrop {
-			box-sizing: border-box;
-			display: none;
-			position: fixed;
-			width: 100%;
-			height: 100%;
-			left: 0;
-			top: 0;
-			z-index: 99999;
-			background: #7fb8e3;
-			border: 1em dashed #60a7dc;
-			transition: opacity 0.3s ease-out;
-			opacity: 0;
-		}
-		#filedrop::before {
-			content: "Drop ICF Here";
-			position: absolute;
-			top: calc(50% - 0.5em);
-			width: 100%;
-			font-size: 4em;
-			display: block;
-			font-family: sans-serif;
-			text-align: center;
-			color: #004D81;
-		}
-		#main, #controls {
-			margin: 1em;
-		}
-		#dump, #editor {
-			margin: 0px;
-			padding: 0px;
-			font-family: monospace;
-		}
-		#editor {
-			border-top: 1px solid #ccc;
-		}
-		#editor li {
-			list-style-position: inside;
-			font-size: 1.5em;
-			margin: 0px;
-			border-bottom: 1px solid #ccc;
-			height: calc(2.5em - 1px);
-			padding-top: 1.5em;
-		}
-		#dump {
-			position: absolute;
-			right: 1.5em;
-			display: inline-block;
-			line-height: 1.5em;
-			white-space: pre;
-		}
-		.error {
-			color: red;
-		}
-	</style>
-	<script type="text/javascript" src="./js/icfedit.js"></script>
+    <meta charset="utf-8">
+    <link rel="shortcut icon" href="favicon.png">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ICF Editor</title>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        body { max-width: 860px; }
+        h1 { margin-bottom: 8px; }
+        .patchContainer { max-width: none; margin-bottom: 16px; padding: 20px; }
+        .patchContainer h2 { margin: 0 0 12px; font-size: 1.1rem; }
+        .row, .entry-head, .fields { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .fields { align-items: flex-end; gap: 12px; margin-top: 10px; }
+        .field { display: flex; flex-direction: column; font-size: 0.75rem; color: var(--muted); }
+        .field input { margin: 0; height: 32px; box-sizing: border-box; }
+        input[type=number] { width: 5rem; }
+        .check { font-size: 0.875rem; line-height: 32px; }
+        .entry { margin-bottom: 10px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; }
+        .entry-head { flex-wrap: nowrap; }
+        .filename { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 0.8125rem; }
+        .badge {
+            padding: 0 8px; border-radius: 99px; background: var(--accent-soft);
+            font-size: 0.75rem; font-weight: 700;
+        }
+        .badge.system { background: rgba(234, 88, 12, 0.2); }
+        .badge.patch { background: rgba(22, 163, 74, 0.2); }
+        .badge.unknown { background: rgba(220, 38, 38, 0.2); }
+        button.quiet, .filebutton {
+            background: var(--surface-alt); color: var(--text);
+        }
+        button.quiet { height: 30px; padding: 0 10px; line-height: 30px; }
+        button.quiet:hover:enabled, .filebutton:hover { background: var(--accent-soft); }
+        .filebutton {
+            display: inline-block; height: 38px; padding: 0 18px; border-radius: 8px;
+            font-size: 0.875rem; font-weight: 600; line-height: 38px; cursor: pointer;
+        }
+        .filebutton input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+        .filebutton:focus-within { outline: 2px solid var(--accent); }
+        #problems { margin: 0; padding-left: 20px; font-size: 0.875rem; }
+        .warn { color: var(--warn); }
+        #message { min-height: 1.6em; margin: 8px 0; }
+        summary { cursor: pointer; font-weight: 600; }
+        textarea {
+            box-sizing: border-box; width: 100%; margin-top: 8px; padding: 10px;
+            border: 1px solid var(--border); border-radius: 8px;
+            background: var(--surface-alt); color: var(--text);
+            font: 0.75rem/1.5 Consolas, monospace; white-space: pre; resize: vertical;
+        }
+        .hint { margin: 6px 0 0; font-size: 0.8125rem; color: var(--muted); }
+        body.dropping::after {
+            content: "Drop an ICF, JSON, or .pack / .app / .opt files";
+            position: fixed; inset: 12px; z-index: 20; display: grid; place-items: center;
+            border: 3px dashed var(--accent); border-radius: 16px;
+            background: var(--bg); opacity: 0.93; font-size: 1.25rem; pointer-events: none;
+        }
+    </style>
 </head>
 <body>
-	<button onclick="history.back()">Go Back</button>
-	<br>
-	<div id="filedrop"></div>
-	<div id="controls">
-		<label><input type="checkbox" id="ctrl_decrypt" checked/> Show Decrypted Dumps</label>
-		<button id="ctrl_reset">Clear Editor</button>
-		<button id="ctrl_export" disabled>Save ICF</button>
-		<p class="error" id="errmsg"></p>
-	</div>
-	<div id="main">
-			<code id="dump" contenteditable>or paste xxd here...</code>
-			<ol id="editor" contenteditable>
-				<li>SXXXACA0</li>
-			</ol>
-		</div>
+    <h1>ICF Editor</h1>
+    <p class="tagline"><a href="index.html">← Back to Web Patcher</a></p>
 
-		<script type="text/javascript">
-		// Controls
-		var decryptBtn = document.getElementById('ctrl_decrypt');
-		decryptBtn.addEventListener('click', function() {
-			if (!exportBtn.disabled) {
-				renderDump(window.icfdata);
-			}
-		});
-		var exportBtn = document.getElementById('ctrl_export');
-		exportBtn.addEventListener('click', function() {
-			var dlname = icf_infer_filename(window.icfdata) || 'ICF1';
-			var dldata = icf_encrypt(window.icfdata);
-			var dlblob = new Blob([dldata], {type: "application/octet-stream"});
-			saveAs(dlblob, dlname);
-		});
-		document.getElementById('ctrl_reset').addEventListener('click', function() {
-			if (confirm('Unsaved edits will be lost. Reset?')) {
-				localStorage.removeItem('icfdata');
-				location.reload();
-			}
-		})
-		var errmsg = document.getElementById('errmsg');
+    <div class="patchContainer">
+        <div class="row">
+            <label class="filebutton">Open ICF / JSON<input type="file" id="open"></label>
+            <label class="filebutton">Generate from game files<input type="file" id="generate" multiple accept=".pack,.app,.opt"></label>
+            <button type="button" class="quiet" id="new">New</button>
+        </div>
+        <p class="hint">Or drop files anywhere on the page. Generating reads only the file names.</p>
+        <div id="message" role="status"></div>
+        <div class="fields">
+            <label class="field"><span>Game ID</span><input type="text" id="appId" maxlength="4" size="6" spellcheck="false"></label>
+            <label class="field"><span>Platform ID</span><input type="text" id="platformId" maxlength="3" size="5" spellcheck="false"></label>
+            <label class="field"><span>Generation</span><input type="number" id="platformGen" min="0" max="255"></label>
+        </div>
+    </div>
 
-		// File dropping
-		var dropZone = document.getElementById('filedrop');
+    <div class="patchContainer">
+        <h2>Entries</h2>
+        <p class="hint" id="empty">No entries yet. Open a file or add one below.</p>
+        <div id="entries"></div>
+        <div class="row">
+            <button type="button" class="quiet" data-add="System">+ System</button>
+            <button type="button" class="quiet" data-add="App">+ App</button>
+            <button type="button" class="quiet" data-add="Patch">+ Patch</button>
+            <button type="button" class="quiet" data-add="Option">+ Option</button>
+        </div>
+    </div>
 
-		function showDropZone(e) {
-			if (e.dataTransfer.types[0] != 'Files') {
-				return;
-			}
-			dropZone.style.display = "block";
-			setTimeout(function() {
-				dropZone.style.opacity = "0.8";
-			}, 1);
-		}
-		function hideDropZone() {
-			dropZone.style.opacity = "0.0";
-			setTimeout(function() {
-				dropZone.style.display = "none";
-				dropZone.style.opacity = "0.0";
-			},310);
-		}
+    <div class="patchContainer">
+        <ul id="problems"></ul>
+        <div class="row">
+            <label class="field"><span>File name</span><input type="text" id="saveName" spellcheck="false"></label>
+            <button type="button" id="save">Save ICF</button>
+            <button type="button" class="quiet" id="saveDecrypted">Save decrypted</button>
+            <button type="button" class="quiet" id="saveJson">Export JSON</button>
+        </div>
+    </div>
 
-		function allowDrag(e) {
-			if (e.dataTransfer.types[0] == 'Files') {
-				e.dataTransfer.dropEffect = 'copy';
-				e.preventDefault();
-			}
-		}
+    <details class="patchContainer">
+        <summary>Edit as file names</summary>
+        <textarea id="list" rows="10" spellcheck="false" aria-label="File name list"></textarea>
+        <p class="hint">First line: game ID, platform ID, generation. Then one file per line. Applies when you click outside the box.</p>
+    </details>
 
-		function handleDrop(e) {
-			e.preventDefault();
-			hideDropZone();
-			var xfer = e.dataTransfer;
-			var files = [];
-			if (xfer.items) {
-				Array.from(xfer.items).forEach(function(f) {
-					if (f.kind == 'file') {
-						files.push(f.getAsFile());
-					}
-				})
-			} else if (xfer.files) {
-				files = Array.from(xfer.files);
-			}
-			files.forEach(processFile);
-			console.log(files);
-		}
+    <details class="patchContainer" id="dumpBox">
+        <summary>Hex dump</summary>
+        <p><label><input type="checkbox" id="decrypted" checked> Show decrypted</label></p>
+        <textarea id="dump" rows="14" spellcheck="false" aria-label="Hex dump"></textarea>
+        <p class="hint">You can paste xxd output here.</p>
+    </details>
 
-		function processFile(file) {
-			if (file.size > 0x2800) {
-				file = file.slice(0,0x2800);
-			}
-			file.arrayBuffer().then(function(buffer) {
-				var data = icf_decrypt(new Uint8Array(buffer));
-				var error = icf_sanity_error(data);
-				if (!error) {
-					importData(data);
-				} else {
-					errmsg.innerText = error;
-				}
-			});
-		}
-
-		window.addEventListener('dragenter', showDropZone);
-		dropZone.addEventListener('dragenter', allowDrag);
-		dropZone.addEventListener('dragover', allowDrag);
-		dropZone.addEventListener('dragleave', hideDropZone);
-		dropZone.addEventListener('drop', handleDrop);
-
-		// Editing
-		window.icfdata = new Uint8Array(0x40);
-		var dumpZone = document.getElementById('dump');
-		var editZone = document.getElementById('editor');
-		dumpZone.addEventListener('input', function() {
-			var data = xxd_decode(dumpZone.innerText);
-			if (!data) {
-				exportBtn.disabled = true;
-				errmsg.innerText = "Malformed Hex Dump";
-				return;
-			}
-			if (!decryptBtn.checked) {
-				data = icf_decrypt(data);
-			} else if (icf_sanity_error(data)) {
-				var trydec = icf_decrypt(data);
-				if (!icf_sanity_error(trydec)) {
-					data = trydec;
-					renderDump(data);
-				}
-			}
-			window.icfdata = data;
-			renderEditor(data);
-		});
-		dumpZone.addEventListener('blur', function() {
-			if (!exportBtn.disabled) {
-				renderDump(window.icfdata);
-				localStorage['icfdata'] = bin2hex(window.icfdata);
-			}
-		});
-
-		editZone.addEventListener('input', function() {
-			if (editZone.childElementCount == 0) {
-				// Leave an empty entry
-				editZone.innerHTML = '<li></li>';
-				return;
-			}
-			var lines = [];
-			for (var i = 0; i < editZone.children.length; i++) {
-				var line = editZone.children[i].innerText.trim();
-				if (line.indexOf('\n') != -1) {
-					// Probably pasted. Re-layout
-					lines = editZone.innerText.split('\n');
-					editZone.innerHTML = '';
-					for (var i = 0; i < lines.length; i++) {
-						var li = document.createElement('li');
-						li.innerText = lines[i].trim();
-						editZone.appendChild(li);
-					}
-					break;
-				}
-				if (i != editZone.children.length-1 || line.length > 0) {
-					lines.push(line);
-				}
-			}
-			var entries = icf_encode(lines);
-			var dumphtml = "";
-			var hasError = false;
-			for (var i = 0; i < entries.length; i++) {
-				var entry = entries[i];
-				if (entry instanceof Uint8Array) {
-					// OK
-					dumphtml += xxd_encode(entry, i * 0x40, '<br>');
-					editZone.children[i].className = '';
-				} else {
-					// Error
-					hasError = true;
-					dumphtml += '<br><span class="error">' + entry + '</span><br><br><br>';
-				}
-			}
-			exportBtn.disabled = hasError;
-			if (!hasError) {
-				window.icfdata = new Uint8Array(entries[0].buffer);
-				renderDump(window.icfdata);
-				localStorage['icfdata'] = bin2hex(window.icfdata);
-			} else {
-				dumpZone.innerHTML = dumphtml;
-				errmsg.innerText = '';
-			}
-		});
-
-		function renderEditor(data) {
-			var entries = icf_decode(data);
-			if (!entries || !entries.length) {
-				errmsg.innerText = "";
-				exportBtn.disabled = true;
-				return false;
-			}
-			if (entries.error) {
-				errmsg.innerText = entries.error;
-				exportBtn.disabled = true;
-				return false;
-			}
-			errmsg.innerText = "";
-			if (entries.length != editZone.children.length) {
-				editZone.innerHTML = "";
-				for (var i = 0; i < entries.length; i++) {
-					editZone.appendChild(document.createElement('li'));
-				}
-			}
-			var hasError = false;
-			for (var i = 0; i < entries.length; i++) {
-				editZone.children[i].innerText = entries[i];
-				editZone.children[i].className = entries[i][0] == '!' ? 'error' : '';
-				hasError ||= entries[i][0] == '!';
-			}
-			exportBtn.disabled = hasError;
-		}
-
-		function renderDump(data) {
-			if (!decryptBtn.checked) {
-				data = icf_encrypt(data);
-			}
-			dumpZone.innerText = xxd_encode(data);
-		}
-
-		function importData(data) {
-			renderDump(data);
-			renderEditor(data);
-			if (!exportBtn.disabled) {
-				window.icfdata = data;
-				localStorage['icfdata'] = bin2hex(window.icfdata);
-			}
-		}
-
-		// Load from localStorage
-		if (localStorage['icfdata']) {
-			importData(hex2bin(localStorage['icfdata']));
-		}
-	</script>
+    <script src="js/crypto.js"></script>
+    <script src="js/FileSaver.min.js"></script>
+    <script src="js/icfedit.js"></script>
+    <script src="js/icfui.js"></script>
 </body>
 </html>

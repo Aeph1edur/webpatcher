@@ -689,6 +689,10 @@ var loadPatch = function(_this, self, patcher) {
     patcher.loadPatchUI();
     patcher.updatePatchUI();
     patcher.container.style.display = '';
+    // open the options under this version; clicking its name collapses them
+    var item = patcher.container.parentElement;
+    item.classList.add('loaded');
+    item.querySelector('.patchPreviewToggle').checked = false;
     var successStr = patcher.filename;
     if (typeof _this.description === "string") {
         successStr += "(" + patcher.description + ")";
@@ -834,10 +838,12 @@ class PatchContainer {
         this.forceLoadTexts = [];
         this.forceLoadButtons = [];
         this.matchSuccessText = [];
+        this.listItems = [];
         for (var i = 0; i < this.patchers.length; i++) {
             var checkboxId = createID();
 
             var listItem = document.createElement('li');
+            this.listItems.push(listItem);
             listItem.appendChild(createLabel(this.patchers[i].description, checkboxId, 'patchPreviewLabel'));
             var matchPercent = createElementClass('span', 'matchPercent');
             this.forceLoadTexts.push(matchPercent);
@@ -899,11 +905,12 @@ class PatchContainer {
         container.appendChild(this.fileInput);
         container.appendChild(label);
 
+        // messages go above the list so expanded options don't push them away
+        container.appendChild(this.successDiv);
+        container.appendChild(this.errorDiv);
         container.appendChild(createElementClass('h4', null, 'Supported Versions:'));
         container.appendChild(createElementClass('h5', null, 'Click name to preview patches'));
         container.appendChild(supportedDlls);
-        container.appendChild(this.successDiv);
-        container.appendChild(this.errorDiv);
         document.body.appendChild(container);
     }
 
@@ -934,6 +941,8 @@ class PatchContainer {
                 patcher.destroyUI();
                 // patcher UI elements have to exist to load the file
                 patcher.createUI();
+                self.listItems[i].classList.remove('loaded');
+                self.listItems[i].appendChild(patcher.container);
                 patcher.container.style.display = 'none';
                 patcher.loadBuffer(e.target.result);
                 if (patcher.validatePatches()) {
