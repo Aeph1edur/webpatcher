@@ -12,6 +12,28 @@
         net_delivery: { use_aws_signature: false },
     }, null, 4).replace(/\n/g, '\r\n') + '\r\n';
 
+    // amdaemontest.bat, built here for the same reason. Windows needs CRLF line endings.
+    const testBat = String.raw`@echo off
+cls
+cd /d "%~dp0"
+echo Attempting to run AM Daemon ...
+echo Window should close after 30 seconds
+echo Log will be generated at amdaemontest.txt
+call :sub >amdaemontest.txt 2>&1
+echo Replacing your keychip ID in the log with a dummy ...
+powershell -NoProfile -Command "$e=[Text.Encoding]::GetEncoding(28591); $f='amdaemontest.txt'; for($i=0; $i -lt 20; $i++){ try { $t=[IO.File]::ReadAllText($f,$e); $t=$t -creplace '41 3\d 3\d (45|58) 3\d 3\d 4[0-9a-f] 3\d 3\d 3\d 3\d','41 36 37 45 30 31 41 31 32 33 34' -creplace '41 3\d 3\d (45|58) [0-9a-f]{2} 4[0-9a-f] [0-9a-f]{2} [0-9a-f]{2}(?![0-9a-f])','41 36 37 45 01 41 12 34' -creplace 'A\d\d[EX]\.[A-Z]..','A67E.A.4' -creplace 'A\d\d[EX]-?\d\d[A-Z]\d{4,8}','A67E01A1234'; [IO.File]::WriteAllText($f,$t,$e); exit 0 } catch { Start-Sleep 1 } }; exit 1"
+if errorlevel 1 (
+    echo WARNING: could not replace the keychip ID. Do not share amdaemontest.txt.
+    pause
+)
+exit /b
+
+:sub
+set OPENSSL_ia32cap=:~0x20000000
+pushd %~dp0
+start /b "amdaemon.exe" inject_x64 -d -k chusanhook_x64.dll amdaemon.exe -c config_common.json config_server.json config_client.json config_cvt.json config_sp.json config_hook.json
+ping 127.0.0.1 -n 31 > nul && taskkill /im amdaemon.exe`.replace(/\r?\n/g, '\r\n') + '\r\n';
+
     // AM Daemon errors, mostly from the SEGAguide FAQ
     // https://gitea.tendokyu.moe/Dniel97/SEGAguide/wiki/FAQ
     const knownErrors = [
@@ -56,8 +78,11 @@
     // full (A69E-01A88888888) or shortened (A69E01A8888) keychip id
     const keychipId = /\bA\d{2}[A-Z]-?\d{2}[A-Z]?\d{4,9}\b/g;
 
+    // amdaemontest.bat writes this in place of the real id
+    const dummyId = 'A67E01A1234';
+
     function maskKeychip(text) {
-        return text.replace(keychipId, 'AXXXXXXXXXX');
+        return text.replace(keychipId, id => id === dummyId ? id : 'AXXXXXXXXXX');
     }
 
     function analyze(source) {
@@ -110,6 +135,12 @@
             if(!has(dongleError)) add('ok', 'Keychip emulation', 'AM Daemon opened the security device.');
         } else {
             add('bad', 'Keychip was never opened', 'Check the [keychip] section of segatools.ini. The id should look like A69E-01A88888888.');
+        }
+
+        if(trace.some(m => m.includes(dummyId))) {
+            add('ok', 'Keychip ID is a dummy', 'amdaemontest.bat replaced your keychip ID with ' + dummyId + ' to prevent leaks. Your own keychip in segatools.ini is unchanged.');
+        } else if(trace.some(m => m.match(keychipId))) {
+            add('warn', 'Real keychip ID in this log', 'Do not share this file. Make a new log with the latest amdaemontest.bat, which replaces the ID with a dummy.');
         }
 
         const afterKeychip = checks.length;
@@ -189,6 +220,10 @@
         document.getElementById(id + 'Box').hidden = !items.length;
     }
 
+    function binaryUrl(content) {
+        return URL.createObjectURL(new Blob([content], { type: 'application/octet-stream' }));
+    }
+
     function hiddenId(id) {
         const button = document.createElement('button');
         const hidden = 'AXXXXXXXXXX (click to show)';
@@ -219,7 +254,7 @@
             li.append(title, detail);
             if(check.download) {
                 const link = document.createElement('a');
-                link.href = URL.createObjectURL(new Blob([configHook], { type: 'application/octet-stream' }));
+                link.href = binaryUrl(configHook);
                 link.download = check.download;
                 link.textContent = 'Download ' + check.download;
                 li.append(link);
@@ -230,7 +265,8 @@
             const ids = message.match(keychipId) || [];
             message.split(keychipId).forEach((part, i) => {
                 li.append(part);
-                if(i < ids.length) li.append(hiddenId(ids[i]));
+                if(i >= ids.length) return;
+                li.append(ids[i] === dummyId ? dummyId + ' (dummy keychip)' : hiddenId(ids[i]));
             });
         });
         fill('flagged', result.flagged.slice(0, 100), (li, entry) => {
@@ -244,6 +280,7 @@
     }
 
     window.addEventListener('DOMContentLoaded', function() {
+        document.getElementById('batDownload').href = binaryUrl(testBat);
         const input = document.getElementById('logFile');
         input.addEventListener('change', () => {
             load(input.files[0]);
