@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <link rel="shortcut icon" href="../favicon.png">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Amdaemon diagnostic tool</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <style>
+        body { max-width: 860px; }
+        h1 { margin-bottom: 8px; }
+        .patchContainer { max-width: none; margin-bottom: 16px; padding: 20px; }
+        .patchContainer h2 { margin: 0 0 12px; font-size: 1.1rem; }
+        #checks { margin: 0; padding: 0; list-style: none; }
+        #checks li { margin-bottom: 10px; }
+        #checks li div { color: var(--muted); font-size: 0.875rem; }
+        .ok strong, #summary.ok { color: var(--ok); }
+        .warn strong, #summary.warn { color: var(--warn); }
+        .bad strong, #summary.bad { color: var(--bad); }
+        #summary { font-weight: 700; text-align: center; overflow-wrap: anywhere; }
+        #trace, #flagged { margin: 0; padding-left: 20px; font: 0.8125rem/1.6 Consolas, monospace; overflow-wrap: anywhere; }
+        #flagged { list-style: none; padding-left: 0; }
+        summary { cursor: pointer; font-weight: 600; }
+        button.reveal {
+            height: auto; padding: 0 6px; background: var(--surface-alt); color: var(--text);
+            font: inherit; border: 1px dashed var(--border);
+        }
+        button.reveal:hover:enabled { background: var(--accent-soft); }
+        dt { font-weight: 600; margin-top: 8px; }
+        dd { margin: 0; font-size: 0.875rem; color: var(--muted); overflow-wrap: anywhere; }
+        .hint { font-size: 0.8125rem; color: var(--muted); }
+    </style>
+</head>
+<body>
+    <h1>Amdaemon diagnostic tool</h1>
+    <p class="tagline"><a href="../index.html">← Back to Web Patcher</a></p>
+
+    <div class="patchContainer warn">
+        <strong>⚠ Warning:</strong> this tool is vibe coded and anything can go wrong. Please <a href="https://github.com/Aeph1edur/webpatcher/issues">report any issues</a> you find.
+    </div>
+
+    <div class="patchContainer">
+        <p>For best results, use the latest <a href="https://gitea.tendokyu.moe/TeamTofuShop/segatools/releases">segatools release</a>. For CHUNITHM NEW or later, use <code>chusan.zip</code>.</p>
+        <h2>1. Make the log</h2>
+        <ol>
+            <li>Download <a href="amdaemontest.bat" download>amdaemontest.bat</a> and put it in your CHUNITHM <code>bin</code> folder, next to <code>amdaemon.exe</code>.</li>
+            <li>Run it. The window should close by itself after about 30 seconds.</li>
+            <li>It creates <code>amdaemontest.txt</code> in the same folder.</li>
+        </ol>
+        <h2>2. Check the log</h2>
+        <input type="file" id="logFile" class="fileInput" accept=".txt,.log">
+        <label for="logFile" class="fileLabel"><strong>Choose file</strong> or drop amdaemontest.txt anywhere on this page</label>
+        <p class="tagline">The log is read in your browser and is not uploaded anywhere. It can contain your keychip ID and IP addresses, so be careful who you share it with.</p>
+        <p class="tagline">Setting help: <a href="https://gitea.tendokyu.moe/TeamTofuShop/segatools/src/branch/develop/doc">segatools documentation</a></p>
+    </div>
+
+    <p id="summary" role="status"></p>
+
+    <div class="patchContainer" id="checksBox" hidden>
+        <h2>Checks</h2>
+        <ul id="checks"></ul>
+    </div>
+
+    <div class="patchContainer" id="traceBox" hidden>
+        <h2>AM Daemon trace messages</h2>
+        <ol id="trace"></ol>
+    </div>
+
+    <div class="patchContainer" id="flaggedBox" hidden>
+        <h2>Error messages</h2>
+        <ul id="flagged"></ul>
+    </div>
+
+    <details class="patchContainer" open>
+        <summary>CHUNITHM crashes</summary>
+        <dl>
+            <dt>Game crashes at (Aime 0 / Aime 100)</dt>
+            <dd>Check that AM Daemon is running correctly, using the log check above.</dd>
+            <dt>Game crashes at LED checks (or after the network check)</dt>
+            <dd>Check that segatools is configured correctly for your monitor: CVT 60FPS, SP 120FPS or SP 60FPS (CVT at 120FPS is wrong). AM Daemon can show error 3400 / 3401.</dd>
+            <dt>Game crashes after you touch the slider or tap a card</dt>
+            <dd>Patch your game with "Bypass AppUser check" from the <a href="../index.html">Web Patcher home page</a>, or wait for a proper segatools fix.</dd>
+        </dl>
+    </details>
+
+    <details class="patchContainer">
+        <summary>Common in-game errors</summary>
+        <p class="hint">Errors shown on the game screen do not always appear in the log. Look yours up here.</p>
+        <dl>
+            <dt>0000</dt><dd>Game files are damaged or incomplete.</dd>
+            <dt>0032</dt><dd>Usually a DHCP mismatch. Add <code>"network": { "property": { "dhcp": true } }</code> to <code>config_hook.json</code>.</dd>
+            <dt>0800</dt><dd>Windows user name has non-English characters. Change it, or point <code>USERPROFILE</code> to an English path in <code>launch.bat</code>.</dd>
+            <dt>0919</dt><dd>DVD drive. Update segatools and check that the log says <code>DVD: hook enabled.</code>, or disable the drive.</dd>
+            <dt>0949</dt><dd>Keychip removed. Update segatools, or create <code>first_ar.conf</code> in <code>C:\Users\&lt;you&gt;\temp</code>.</dd>
+            <dt>3101 / 3102</dt><dd>Controller not found. Check the connection, try another USB port and check your <code>chuniio</code>.</dd>
+            <dt>320X</dt><dd>Air sensor not detected. Do not touch the air sensors while the game checks them.</dd>
+            <dt>3400 / 3401</dt><dd>Monitor error (SDHD). Use CVT 60fps, SP 60fps or SP 120fps and match the refresh rate exactly. CVT 120fps does not work.</dd>
+            <dt>4105</dt><dd>Look for a runtime exception in the AM Daemon log, using the check above.</dd>
+            <dt>6401</dt><dd>I/O board not connected. Restart the game and make sure the CPU is not overloaded.</dd>
+            <dt>6501</dt><dd>Card reader not found. Without a real reader, set <code>enable=1</code> under <code>[aime]</code>.</dd>
+            <dt>6503</dt><dd>Card read failed. You need a working (green) ALL.Net connection.</dd>
+            <dt>6509</dt><dd>This card is banned.</dd>
+            <dt>8114</dt><dd>Update segatools, delete <code>C:\Users\&lt;you&gt;\temp</code> and connect to a server on first boot.</dd>
+            <dt>Stuck at 配信サーバーチェック中</dt><dd>Set <code>dipsw1=1</code> in <code>segatools.ini</code>.</dd>
+            <dt>Stuck at 設定同期中</dt><dd>In the test menu, set cabinet-to-cabinet play to OFF, or set the server cabinet as the reference machine.</dd>
+            <dt>IP Address: BAD</dt><dd>Set <code>enable=1</code> under <code>[netenv]</code>.</dd>
+            <dt>DNS: BAD</dt><dd>Change your DNS server.</dd>
+            <dt>Version shows 0.00</dt><dd>Check the <code>amfs=</code> path and that it holds <code>ICF1</code> and <code>ICF2</code>.</dd>
+            <dt>Options not loading</dt><dd>Check the <code>option=</code> path. It should hold folders named like <code>A001</code>.</dd>
+        </dl>
+        <p class="hint">Source: <a href="https://gitea.tendokyu.moe/Dniel97/SEGAguide/wiki/FAQ">SEGAguide FAQ</a></p>
+    </details>
+
+    <script src="amdaemon.js"></script>
+</body>
+</html>
