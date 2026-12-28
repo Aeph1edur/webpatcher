@@ -175,6 +175,9 @@ ping 127.0.0.1 -n 31 > nul && taskkill /im amdaemon.exe`.replace(/\r?\n/g, '\r\n
             add('warn', 'Authentication retried', 'It succeeded once, then reported "' + trace[lastBad] + '". The server connection may be unstable.');
         } else if(lastBad >= 0) {
             add('bad', 'Server authentication failed', 'AM Daemon reported "' + trace[lastBad] + '". Check [dns] default= (localhost and 127.0.0.1 are rejected by the game) and the keychip id in segatools.ini, and that your server accepts them.');
+        } else if(!trace.length && has(/Clock: Blocked system time update/i)) {
+            // with accounting disabled there is no trace log to read the result from
+            add('ok', 'Server connection (assumed OK)', 'There is no trace log, so accounting is probably disabled. The clock update message suggests the server connected. Enable accounting ("allnet_accounting" in config_hook.json) and test again, to be sure this is not a false positive.');
         } else {
             add('warn', 'No authentication result', 'The log never reached server authentication. Check [dns] default= and your internet connection.');
         }
