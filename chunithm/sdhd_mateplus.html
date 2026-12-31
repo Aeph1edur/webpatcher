@@ -430,6 +430,16 @@
                                 { offset: 0x2f0938, off: [0x28], on: [0x08] },
                             ],
                         },
+                        {
+                            name: "Allow any MIFARE/Aime card number",
+                            tooltip:
+                                "Bypassing amdamon restriction from using any card number other than 0 or 3.",
+                            patches: [
+                                { offset: 0x362e64,
+								off: [0x44, 0x88, 0xAF, 0x98, 0xA4, 0x00, 0x00],
+								on: [0xC6, 0x87, 0x98, 0xA4, 0x00, 0x00, 0x01] },
+                            ],
+                        },
                     ]),
                     new Patcher("amdaemon.exe", "b9c97c81 (Alt)", [
                         {
